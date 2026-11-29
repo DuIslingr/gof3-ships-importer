@@ -66,12 +66,17 @@ MANTICORE_SYSTEM = 14                     # its home, Magnetar (Dis, where every
 MANTICORE_STAY = 30
 MANTICORE_SYSTEM_MINUTES = 120
 ROOM_SCALE = K * 0.05                     # metres per GoF3 unit: the hangar at the ships' scale
-# The Hades hangar's markers in GoF3 units (glTF space: the pad at the origin, the open front +z, the back wall -78): the pad's
-# deck, the camera in front of the room looking past the pad (the ship right of centre, like the game's hangars), the two lit
-# bays beside the pad, and the flights' way in through the open front right of the camera (under the front beam, y 19).
+# The Hades hangar's markers in GoF3 units (glTF space: hangar_room's frame, spot B's pad at the origin, GoF3's hall around it
+# with spot A ~100 units ahead, +z): the pad's deck, the camera in front of the pad looking past it (the ship right of
+# centre, like the game's hangars), the lit bay left of the pad (the right one holds GoF3's parked trading ship,
+# hangar_tradingship_00). No "gate": GoF3's hall is closed (its transports and drones are animations, no ships fly
+# through), so the remake runs no hangar flights here.
 HANGAR_MARKERS_GOF3 = {"pad": [0, -5, 0], "camera": [12, 13, 42], "camera_target": [-4, 0, 0],
-                       "parked_1": [150, -4, 5], "parked_2": [-150, -4, 5],
-                       "gate": [100, 10, 50], "gate_out": [100, 10, 150]}
+                       "parked_1": [-150, -4, 5], "light": [0, 80, 0]}
+# The room's own light: the key light straight down from above the pad (the "light" marker), lighting hangar_room's BASE of the
+# diffuse as GoF3's hangar lights add to its light maps (the floor brighter than the walls, the orange of the light maps
+# tempered); with hangar_room.GLOW matched to GoF3's hangar (a reference video, 2026-11-28).
+HANGAR_LIGHT = {"ambient": [0.1, 0.095, 0.09], "lightIntensity": 0.9}
 
 
 def game(p, scale=1.0):
@@ -185,7 +190,7 @@ def build(out_dir, assets, log=print):
                for k, v in HANGAR_MARKERS_GOF3.items()}
     interiors = [
         {"id": "manticore_hangar", "type": "hangar", "model": "structures/manticore_hangar.glb", "scale": round(ROOM_SCALE, 4),
-         "ambient": [0.1, 0.1, 0.12], "lightIntensity": 0.8, "markers": markers},
+         **HANGAR_LIGHT, "flights": False, "markers": markers},
     ]
     log(f"Manticore: {round(float(size.max()) * K * HADES_SCALE * 0.05)} m, {len(engines)} engines, roaming every system")
     return ships, stations, interiors
