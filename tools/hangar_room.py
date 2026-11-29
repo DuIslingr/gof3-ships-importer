@@ -36,9 +36,13 @@ blinking lights) as GoF3's GLSL draws them (gof3_map_scene.look: the remake's Go
 (hangar_ship_ignition_light_body) and the pulse (17_hangar_pulse_000) stay out: the ignition's idle animation
 (hangar_ship_light_idle_anim) holds its alpha at 0, it shows only while a ship launches, as the pulse.
 
+The hall moves: its drones, the cart and the mission-control turbine (ANIMATED: their GoF3 clips in one looped glTF clip,
+animation()); and sparks fly (SPARKS, particles(): GoF3's Fork Particle Studio effects at the scene's hangar_vfx_* nodes,
+for the remake's room "particles").
+
 convert(assets, out_glb, size) -> {"min", "max", "triangles"} in glTF space (Y up, 1 unit = 1 GoF3 unit; spot B's pad at
-the origin, spot A toward +z)."""
-import os, struct, sys
+the origin, spot A toward +z). particles(assets, out_dir, k) -> interiors.json "particles" (room metres)."""
+import glob, os, struct, sys
 sys.path.insert(0, os.path.dirname(__file__))
 import numpy as np
 from PIL import Image
@@ -202,6 +206,62 @@ def scene_nodes(assets):
     by = {n["name"]: W[i] for i, n in nodes.items()}
     o = np.linalg.inv(by[ORIGIN])
     return {k: o @ m for k, m in by.items()}
+
+
+# GoF3's welding sparks (Fork Particle Studio effects, romfs particles/; the scene's empty hangar_vfx_* nodes say where): the
+# red sparks at the walls and gantries (hangar_red_sparks: a fountain of sparks falling back, a flash, a puff of smoke) and
+# the bursts off the ship wheels (hangar_shipwheel_sparks: sparks thrown down and out, a flash). For the remake's room
+# "particles" (Modding.ForkParticles). A burst-only emitter (rate 0) fires when GoF3's code says, which isn't in the files:
+# here every SPARK_EVERY seconds (each spot its own, its emitters together), SPARK_COUNT particles a burst.
+SPARKS = {"hangar_red_sparks": ["hangar_vfx_sparks_000", "hangar_vfx_sparks_002", "hangar_vfx_sparks_003", "hangar_vfx_sparks_004"],
+          "hangar_shipwheel_sparks": [f"hangar_vfx_shipwheel_sparks_00{i}" for i in range(4)]}
+SPARK_EVERY = [3.0, 4.5, 6.0, 7.5]
+SPARK_COUNT = {"falling": [20, 45], "glow": [1, 1]}
+
+
+def particles(assets, out_dir, k, log=print):
+    """interiors.json "particles" for the hall's sparks (SPARKS): [{"at": [x, y, z], "emitters": [...]}] in the room's metres
+    (k metres a GoF3 unit; x mirrored, as the markers: glTFast mirrors the model's), their textures written to the mod's
+    fx/particles/. Each emitter as fork_psb reads it, its sizes the raw ones (fork_psb's "flags2" isn't a flag here)."""
+    import fork_psb
+    src = os.path.join(os.path.dirname(os.path.abspath(assets)), "particles")
+    where = scene_nodes(assets)
+    spots, textures = [], {}
+    def texture(name):
+        if name not in textures:
+            f = next(iter(sorted(glob.glob(os.path.join(src, name + ".*ae4texture")))), None)
+            rel = f"fx/particles/{name}.png" if f else None
+            if f and not os.path.exists(os.path.join(out_dir, rel)):
+                os.makedirs(os.path.join(out_dir, "fx/particles"), exist_ok=True)
+                ae4_texture.decode(f).convert("RGBA").save(os.path.join(out_dir, rel))
+            textures[name] = rel
+        return textures[name]
+    for effect, nodes in SPARKS.items():
+        ems = fork_psb.read(os.path.join(src, effect + ".psb"))
+        for i, node in enumerate(nodes):
+            if node not in where: log(f"hangar room: {node} not in the scene"); continue
+            M = where[node]
+            out = []
+            for e in ems:
+                tex = e.get("texture") and texture(e["texture"])
+                if not tex: continue
+                up = M[:3, :3] @ np.asarray(e["rows"][1], np.float64)
+                up = up / max(np.linalg.norm(up), 1e-9)
+                em = {"texture": tex, "life": e["life"], "colors": [round(v, 4) for c in e["colors"] for v in c],
+                      "colorTimes": e["colorTimes"], "sizeMidTime": e["sizeMidTime"], "rate": e["rate"], "max": int(e["max"]),
+                      "sizeStart": [round(v * k, 4) for v in e["sizeRaw"][0]], "sizeMid": [round(v * k, 4) for v in e["sizeRaw"][1]],
+                      "sizeEnd": [round(v * k, 4) for v in e["sizeRaw"][2]], "spread": e["spread"]}
+                if max(e["speed"]) > 0: em["speed"] = [round(v * k, 3) for v in e["speed"]]
+                if e["gravity"]: em["gravity"] = round(e["gravity"] * k, 3)
+                if abs(up[1] - 1) > 1e-4: em["axis"] = [round(-up[0], 4), round(up[1], 4), round(up[2], 4)]
+                if e["rate"] <= 0:
+                    em["burstEvery"] = [SPARK_EVERY[i % len(SPARK_EVERY)]] * 2
+                    em["burstCount"] = SPARK_COUNT.get(e["name"], [10, 20])
+                out.append(em)
+            p = M[:3, 3]
+            spots.append({"at": [round(-p[0] * k, 2), round(p[1] * k, 2), round(p[2] * k, 2)], "emitters": out})
+    log(f"hangar room: {len(spots)} spark spots, {sum(len(s['emitters']) for s in spots)} emitters")
+    return spots
 
 
 def animation(assets, piece, log=print):

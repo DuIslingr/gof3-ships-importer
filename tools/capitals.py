@@ -190,7 +190,8 @@ def build(out_dir, assets, log=print):
                for k, v in HANGAR_MARKERS_GOF3.items()}
     interiors = [
         {"id": "manticore_hangar", "type": "hangar", "model": "structures/manticore_hangar.glb", "scale": round(ROOM_SCALE, 4),
-         **HANGAR_LIGHT, "flights": False, "markers": markers},
+         **HANGAR_LIGHT, "flights": False, "markers": markers,
+         "particles": hangar_room.particles(assets, out_dir, ROOM_SCALE, log)},
     ]
     log(f"Manticore: {round(float(size.max()) * K * HADES_SCALE * 0.05)} m, {len(engines)} engines, roaming every system")
     return ships, stations, interiors

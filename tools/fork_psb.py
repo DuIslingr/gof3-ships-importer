@@ -40,7 +40,15 @@ def read(path):
                   "spin": [round(f(0x7c), 4), round(f(0x80), 4)],
                   "rotation": [round(f(0x98), 4), round(f(0xa4), 4)],
                   "rate": round(f(0xcc), 4), "max": round(f(0xe4), 1), "timeScale": round(f(0x110), 4),
-                  "frames": u(0x124), "flags": hex(u(0x68)), "flags2": hex(u(0x1f8))}
+                  "frames": u(0x124), "flags": hex(u(0x68)), "flags2": hex(u(0x1f8)),
+                  # thrown particles (2026-11-29, the hangar's sparks: _frkParticleBirthCone, _frkParticleDefaultPhysics): the
+                  # gravity, the cone's spread (a direction's sideways part against 10 along the axis) and the emitter's
+                  # orientation, its rows from +0x1e4 (x, y, z, each padded to 16 bytes; identity in most files: +0x1f8 is
+                  # its y row's y, so "flags2" bit 0 is that float's low bit, not a flag, where the emitter is turned)
+                  "gravity": round(f(0xd0), 4), "spread": round(f(0xe0), 4),
+                  "rows": [[round(f(0x1e4 + 16 * r + 4 * c), 4) for c in range(3)] for r in range(3)],
+                  "sizeRaw": [[round(f(0xb8), 4), round(f(0x6c), 4)], [round(f(0xbc), 4), round(f(0x70), 4)],
+                              [round(f(0xc0), 4), round(f(0x74), 4)]]}
             if uniform: em["sizeMid"] = em["sizeEnd"] = em["sizeStart"]
             emitters.append(em)
         if flags & 0x100 or size == 0: break
